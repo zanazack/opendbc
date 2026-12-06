@@ -3,7 +3,7 @@ from opendbc.car.interfaces import CarInterfaceBase
 from opendbc.car.rivian.carcontroller import CarController
 from opendbc.car.rivian.carstate import CarState
 from opendbc.car.rivian.radar_interface import RadarInterface
-from opendbc.car.rivian.values import RivianFlags, RivianSafetyFlags
+from opendbc.car.rivian.values import RivianFlags, RivianSafetyFlags, parking_mode_requested
 
 
 class CarInterface(CarInterfaceBase):
@@ -33,6 +33,8 @@ class CarInterface(CarInterfaceBase):
     if alpha_long and ret.alphaLongitudinalAvailable:
       ret.openpilotLongitudinalControl = True
       ret.safetyConfigs[0].safetyParam |= RivianSafetyFlags.LONG_CONTROL.value
+      if parking_mode_requested():
+        ret.safetyConfigs[0].safetyParam |= RivianSafetyFlags.PARKING.value
 
     ret.longitudinalActuatorDelay = 0.35
     ret.stopAccel = 0

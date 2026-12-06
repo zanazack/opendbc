@@ -1,11 +1,12 @@
 import copy
 from opendbc.can import CANParser
-from opendbc.car import Bus, structs
+from opendbc.car import Bus, create_button_events, structs
 from opendbc.car.interfaces import CarStateBase, V_CRUISE_MAX
-from opendbc.car.rivian.values import DBC, GEAR_MAP, RivianFlags
+from opendbc.car.rivian.values import DBC, GEAR_MAP, PARKING_ENGAGE_SIGNAL, RivianFlags
 from opendbc.car.common.conversions import Conversions as CV
 
 GearShifter = structs.CarState.GearShifter
+ButtonType = structs.CarState.ButtonEvent.Type
 
 
 class CarState(CarStateBase):
@@ -16,6 +17,7 @@ class CarState(CarStateBase):
     self.acm_lka_hba_cmd: dict | None = None
     self.sccm_wheel_touch: dict | None = None
     self.vdm_adas_status: list[dict] | None = None
+    self.parking_signal = 0
 
   def update(self, can_parsers) -> structs.CarState:
     cp = can_parsers[Bus.pt]
@@ -85,6 +87,12 @@ class CarState(CarStateBase):
 
     # AEB
     ret.stockAeb = cp_cam.vl["ACM_AebRequest"]["ACM_EnableRequest"] != 0
+
+    # the dedicated parking signal (values.PARKING_ENGAGE_SIGNAL, UNCONFIRMED): its presses are altButton2 events
+    if PARKING_ENGAGE_SIGNAL is not None:
+      bus, msg, sig, pressed = PARKING_ENGAGE_SIGNAL
+      parking_signal_prev, self.parking_signal = self.parking_signal, int(can_parsers[bus].vl[msg][sig] == pressed)
+      ret.buttonEvents = [*ret.buttonEvents, *create_button_events(self.parking_signal, parking_signal_prev, {1: ButtonType.altButton2})]
 
     # Messages needed by carcontroller
     self.acm_lka_hba_cmd = copy.copy(cp_cam.vl["ACM_lkaHbaCmd"])
