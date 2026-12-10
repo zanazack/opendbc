@@ -130,7 +130,9 @@ static bool rivian_tx_hook(const CANPacket_t *msg) {
   // Longitudinal control
   if (msg_matches(msg, 0x160U, 0U)) {
     int raw_accel = from_offset(GET_BYTES_BE(msg, 2, 2) >> 5U, 1024);
-    if (longitudinal_accel_checks(raw_accel, RIVIAN_LONG_LIMITS)) {
+    // ACM_PrndRequest and ACM_VehicleHoldRequest stay "no request": openpilot never shifts or holds through this message
+    const bool gear_or_hold_request = ((msg->data[3] & 0xFU) != 0U) || ((msg->data[4] >> 6U) != 0U);
+    if (gear_or_hold_request || longitudinal_accel_checks(raw_accel, RIVIAN_LONG_LIMITS)) {
       tx = false;
     }
   }

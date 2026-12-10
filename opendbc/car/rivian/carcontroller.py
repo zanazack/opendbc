@@ -4,7 +4,7 @@ from opendbc.car import Bus
 from opendbc.car.lateral import apply_driver_steer_torque_limits
 from opendbc.car.interfaces import CarControllerBase
 from opendbc.car.rivian.riviancan import create_lka_steering, create_longitudinal, create_wheel_touch, create_adas_status
-from opendbc.car.rivian.values import CarControllerParams, RivianFlags
+from opendbc.car.rivian.values import PARKING_ENGAGE_SIGNAL, CarControllerParams, RivianFlags, RivianSafetyFlags
 
 
 class CarController(CarControllerBase):
@@ -14,6 +14,9 @@ class CarController(CarControllerBase):
     self.packer = CANPacker(dbc_names[Bus.pt])
 
     self.cancel_frames = 0
+    # panda can only be in its parking mode once a parking signal is configured
+    self.parking = PARKING_ENGAGE_SIGNAL is not None and len(CP.safetyConfigs) > 0 and \
+                   bool(CP.safetyConfigs[0].safetyParam & RivianSafetyFlags.PARKING)
 
   def update(self, CC, CS, now_nanos):
     actuators = CC.actuators
@@ -36,7 +39,11 @@ class CarController(CarControllerBase):
 
     # Longitudinal control
     if self.CP.openpilotLongitudinalControl:
-      accel = float(np.clip(actuators.accel, CarControllerParams.ACCEL_MIN, CarControllerParams.ACCEL_MAX))
+      accel_max = CarControllerParams.ACCEL_MAX
+      # panda may be in its parking mode at any speed below PARKING_SPEED_MAX, so stay inside its limit there
+      if self.parking and CS.out.vEgoRaw < CarControllerParams.PARKING_SPEED_MAX:
+        accel_max = CarControllerParams.PARKING_ACCEL_MAX
+      accel = float(np.clip(actuators.accel, CarControllerParams.ACCEL_MIN, accel_max))
       can_sends.append(create_longitudinal(self.packer, self.frame, accel, CC.enabled))
     else:
       interface_status = None

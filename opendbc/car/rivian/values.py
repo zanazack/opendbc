@@ -1,3 +1,4 @@
+import os
 from dataclasses import dataclass, field
 from enum import StrEnum, IntFlag
 
@@ -44,6 +45,17 @@ class RivianFlags(IntFlag):
 
 class RivianSafetyFlags(IntFlag):
   LONG_CONTROL = 1
+  PARKING = 2  # supervised parking mode, needs LONG_CONTROL and the panda parking safety mode
+
+
+def parking_mode_requested() -> bool:
+  return os.environ.get("INTEL_PARKING", "1") != "0"
+
+
+# UNCONFIRMED (research C-25): the dedicated driver signal that starts parking, a steering-wheel button or stalk press on the
+# harness buses that Rivian uses for no safety function, as (bus, message, signal, pressed value). None: parking can never start.
+# It must name the same frame and bits as RIVIAN_PARKING_SIGNAL in the panda parking safety mode (opendbc/safety/modes/rivian.h).
+PARKING_ENGAGE_SIGNAL: tuple[Bus, str, str, int] | None = None
 
 
 class CAR(Platforms):
@@ -139,6 +151,10 @@ class CarControllerParams:
 
   ACCEL_MIN = -3.5  # m/s^2
   ACCEL_MAX = 2.0  # m/s^2
+
+  # the panda parking safety mode: no positive accel above this while parking, and parking ends above PARKING_SPEED_MAX
+  PARKING_ACCEL_MAX = 0.6  # m/s^2
+  PARKING_SPEED_MAX = 2.0  # m/s
 
   def __init__(self, CP):
     pass

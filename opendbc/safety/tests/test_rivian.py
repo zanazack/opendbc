@@ -110,6 +110,16 @@ class TestRivianLongitudinalSafety(TestRivianSafetyBase):
   RELAY_MALFUNCTION_ADDRS = {0: (0x120, 0x160), 2: (0x321,)}
   FWD_BLACKLISTED_ADDRS = {0: [0x321], 2: [0x120, 0x160]}
 
+  def test_no_gear_or_vehicle_hold_request(self):
+    # openpilot never shifts gear or requests a vehicle hold through ACM_longitudinalRequest
+    for controls_allowed in (True, False):
+      self.safety.set_controls_allowed(controls_allowed)
+      self.assertTrue(self._tx(self._accel_msg(0)))
+      for sig, size in (("ACM_PrndRequest", 4), ("ACM_VehicleHoldRequest", 2)):
+        for raw in range(1, 1 << size):
+          values = {"ACM_AccelerationRequest": 0, sig: raw}
+          self.assertFalse(self._tx(self.packer.make_can_msg_safety("ACM_longitudinalRequest", 0, values)), (sig, raw))
+
 
 class TestRivianIgnition(common.CanIgnitionSafetyTest):
   DBC = "rivian_primary_actuator"
